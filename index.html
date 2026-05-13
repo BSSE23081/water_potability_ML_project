@@ -1,0 +1,542 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Water Potability Classifier</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@300;400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:        #f0f4f8;
+      --surface:   #ffffff;
+      --border:    #d1dce9;
+      --text:      #1a2332;
+      --muted:     #5a7090;
+      --accent:    #0e6ba8;
+      --safe:      #0b7a5e;
+      --safe-bg:   #e6f5f0;
+      --unsafe:    #c0392b;
+      --unsafe-bg: #fdf0ee;
+      --warn-bg:   #fef8ec;
+      --warn:      #b45309;
+      --radius:    10px;
+      --shadow:    0 2px 12px rgba(14,107,168,0.09);
+    }
+
+    body {
+      font-family: 'IBM Plex Sans', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 0;
+    }
+
+    /* Header */
+    header {
+      background: linear-gradient(135deg, #0e6ba8 0%, #0a4a7a 100%);
+      color: #fff;
+      padding: 2.4rem 2rem 2rem;
+      text-align: center;
+    }
+    header .drop-icon {
+      font-size: 2.8rem;
+      line-height: 1;
+      margin-bottom: .6rem;
+      display: block;
+    }
+    header h1 { font-size: 1.8rem; font-weight: 600; letter-spacing: -.3px; }
+    header p  { font-size: .95rem; opacity: .8; margin-top: .4rem; }
+
+    /* Layout */
+    main {
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 2rem 1.2rem 4rem;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1.5rem;
+    }
+    @media (max-width: 680px) { main { grid-template-columns: 1fr; } }
+
+    /* Cards */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 1.5rem;
+    }
+    .card-title {
+      font-size: .75rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: .08em;
+      color: var(--muted);
+      margin-bottom: 1.2rem;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: .7rem;
+    }
+
+    /* Form */
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: .85rem;
+    }
+    .form-group label {
+      display: block;
+      font-size: .78rem;
+      font-weight: 500;
+      color: var(--muted);
+      margin-bottom: .3rem;
+    }
+    .form-group input {
+      width: 100%;
+      padding: .52rem .75rem;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: .88rem;
+      color: var(--text);
+      background: #f9fbfd;
+      transition: border-color .2s, box-shadow .2s;
+    }
+    .form-group input:focus {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(14,107,168,.12);
+      background: #fff;
+    }
+    .form-group .unit {
+      font-size: .7rem;
+      color: #9db0c5;
+      margin-top: .2rem;
+    }
+
+    /* Buttons */
+    .btn-row {
+      display: flex;
+      gap: .7rem;
+      margin-top: 1.2rem;
+    }
+    button {
+      padding: .62rem 1.2rem;
+      border-radius: 6px;
+      font-family: inherit;
+      font-size: .88rem;
+      font-weight: 500;
+      cursor: pointer;
+      border: none;
+      transition: background .15s, transform .1s;
+    }
+    button:active { transform: scale(.98); }
+    .btn-primary {
+      background: var(--accent);
+      color: #fff;
+      flex: 1;
+    }
+    .btn-primary:hover { background: #0a5a90; }
+    .btn-primary:disabled { background: #9db0c5; cursor: not-allowed; }
+    .btn-secondary {
+      background: #edf2f7;
+      color: var(--muted);
+      border: 1px solid var(--border);
+    }
+    .btn-secondary:hover { background: #e2e8f0; }
+
+    /* Result panel */
+    .result-panel { grid-column: 1 / -1; display: none; }
+    .result-panel.visible { display: block; }
+
+    .verdict-box {
+      border-radius: var(--radius);
+      padding: 1.4rem 1.6rem;
+      display: flex;
+      align-items: center;
+      gap: 1.2rem;
+      margin-bottom: 1.2rem;
+    }
+    .verdict-box.safe   { background: var(--safe-bg); border: 1px solid #a7d7c7; }
+    .verdict-box.unsafe { background: var(--unsafe-bg); border: 1px solid #f5bfb8; }
+    .verdict-box.warn   { background: var(--warn-bg); border: 1px solid #fcd47a; }
+
+    .verdict-icon { font-size: 2.8rem; line-height: 1; }
+    .verdict-label {
+      font-size: 1.35rem;
+      font-weight: 600;
+    }
+    .verdict-label.safe   { color: var(--safe); }
+    .verdict-label.unsafe { color: var(--unsafe); }
+    .verdict-label.warn   { color: var(--warn); }
+    .verdict-sub { font-size: .88rem; color: var(--muted); margin-top: .25rem; }
+
+    /* Confidence bar */
+    .conf-row {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      margin-bottom: 1rem;
+    }
+    .conf-label { font-size: .82rem; color: var(--muted); min-width: 130px; }
+    .conf-bar-wrap {
+      flex: 1;
+      height: 10px;
+      background: #e2e8f0;
+      border-radius: 99px;
+      overflow: hidden;
+    }
+    .conf-bar-fill {
+      height: 100%;
+      border-radius: 99px;
+      transition: width .6s ease;
+    }
+    .conf-value { font-family: 'IBM Plex Mono', monospace; font-size: .88rem; font-weight: 500; min-width: 48px; text-align: right; }
+
+    /* Feature table */
+    .feat-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: .83rem;
+      font-family: 'IBM Plex Mono', monospace;
+    }
+    .feat-table th {
+      text-align: left;
+      font-family: 'IBM Plex Sans', sans-serif;
+      font-size: .72rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: .06em;
+      color: var(--muted);
+      padding: .4rem .6rem;
+      border-bottom: 1px solid var(--border);
+    }
+    .feat-table td {
+      padding: .38rem .6rem;
+      border-bottom: 1px solid #f0f4f8;
+    }
+    .feat-table tr:last-child td { border-bottom: none; }
+    .feat-table td:last-child { text-align: right; color: var(--accent); }
+
+    /* Spinner */
+    .spinner { display: none; width: 18px; height: 18px; border: 2px solid rgba(255,255,255,.4); border-top-color: #fff; border-radius: 50%; animation: spin .7s linear infinite; margin: 0 auto; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .loading .spinner { display: inline-block; }
+    .loading .btn-text { display: none; }
+
+    /* Error */
+    .error-box {
+      background: var(--unsafe-bg);
+      border: 1px solid #f5bfb8;
+      border-radius: 8px;
+      padding: 1rem 1.2rem;
+      color: var(--unsafe);
+      font-size: .88rem;
+      display: none;
+    }
+    .error-box.visible { display: block; }
+
+    /* Info sidebar */
+    .info-item {
+      display: flex;
+      gap: .75rem;
+      margin-bottom: 1rem;
+      align-items: flex-start;
+    }
+    .info-icon { font-size: 1.3rem; flex-shrink: 0; }
+    .info-text h4 { font-size: .88rem; font-weight: 600; margin-bottom: .15rem; }
+    .info-text p  { font-size: .8rem; color: var(--muted); line-height: 1.5; }
+
+    /* WHO limits strip */
+    .who-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: .5rem;
+      margin-top: .5rem;
+    }
+    .who-item {
+      background: #f5f9fc;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: .5rem .7rem;
+      font-size: .75rem;
+    }
+    .who-item .who-name { color: var(--muted); }
+    .who-item .who-val  { font-weight: 600; color: var(--accent); font-family: 'IBM Plex Mono', monospace; font-size: .82rem; }
+
+    footer {
+      text-align: center;
+      font-size: .75rem;
+      color: var(--muted);
+      padding: 1.5rem;
+      border-top: 1px solid var(--border);
+      background: var(--surface);
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>Water Potability Classifier</h1>
+  <p>Enter the chemical analysis values for your water sample to predict safety</p>
+</header>
+
+<main>
+
+  <!-- Input Form Card -->
+  <div class="card" style="grid-column: 1 / -1;">
+    <div class="card-title">Chemical Analysis Input</div>
+
+    <div class="form-grid" id="form-grid">
+      <!-- Dynamically generated -->
+    </div>
+
+    <div class="btn-row">
+      <button class="btn-primary" id="predict-btn" onclick="predict()">
+        <span class="btn-text">Analyze Water Sample</span>
+        <span class="spinner"></span>
+      </button>
+      <button class="btn-secondary" onclick="loadExample()">Load Example</button>
+      <button class="btn-secondary" onclick="clearForm()">Clear</button>
+    </div>
+
+    <div class="error-box" id="error-box"></div>
+  </div>
+
+  <!-- Result Panel -->
+  <div class="card result-panel" id="result-panel">
+    <div class="card-title">Prediction Result</div>
+
+    <div class="verdict-box" id="verdict-box">
+      <span class="verdict-icon" id="verdict-icon"></span>
+      <div>
+        <div class="verdict-label" id="verdict-label"></div>
+        <div class="verdict-sub"  id="verdict-sub"></div>
+      </div>
+    </div>
+
+    <div class="conf-row">
+      <span class="conf-label">Potability probability</span>
+      <div class="conf-bar-wrap">
+        <div class="conf-bar-fill" id="conf-fill" style="width:0%"></div>
+      </div>
+      <span class="conf-value" id="conf-value">—</span>
+    </div>
+
+    <div class="conf-row">
+      <span class="conf-label">Risk level</span>
+      <span id="risk-badge" style="font-size:.82rem; font-weight:600;"></span>
+    </div>
+
+    <div class="conf-row" style="border-top:1px solid var(--border); padding-top:.8rem; margin-top:.4rem;">
+      <span class="conf-label" style="color:#9db0c5; font-size:.75rem;">Model</span>
+      <span id="model-used" style="font-size:.75rem; font-family:'IBM Plex Mono',monospace; color:#9db0c5;"></span>
+    </div>
+  </div>
+
+  <!-- Feature echo Card -->
+  <div class="card" id="feature-card" style="display:none;">
+    <div class="card-title">Input Values Sent to Model</div>
+    <table class="feat-table" id="feat-table">
+      <thead><tr><th>Feature</th><th>Unit</th><th>Value</th></tr></thead>
+      <tbody id="feat-tbody"></tbody>
+    </table>
+  </div>
+
+  <!-- Info Card -->
+  <div class="card">
+    <div class="card-title">About this Model</div>
+
+    <div class="info-item">
+      <div class="info-text">
+        <h4>Dataset</h4>
+        <p>Kaggle Water Quality dataset — 3,276 samples with 9 chemical sensor readings, binary safe/unsafe label.</p>
+      </div>
+    </div>
+    <div class="info-item">
+      <div class="info-text">
+        <h4>Class Imbalance</h4>
+        <p>Only ~39% of samples are potable. SMOTE oversampling was applied on training data to balance classes before training.</p>
+      </div>
+    </div>
+    <div class="info-item">
+      <div class="info-text">
+        <h4>Preprocessing</h4>
+        <p>Median imputation for missing values, Standard scaling (zero mean, unit variance), applied before prediction.</p>
+      </div>
+    </div>
+
+    <div class="card-title" style="margin-top:1.2rem;">WHO Safety Limits</div>
+    <div class="who-grid">
+      <div class="who-item"><div class="who-name">pH</div><div class="who-val">6.5 – 8.5</div></div>
+      <div class="who-item"><div class="who-name">Chloramines</div><div class="who-val">≤ 4 ppm</div></div>
+      <div class="who-item"><div class="who-name">Turbidity</div><div class="who-val">≤ 5 NTU</div></div>
+      <div class="who-item"><div class="who-name">Sulfate</div><div class="who-val">≤ 250 mg/L</div></div>
+      <div class="who-item"><div class="who-name">Trihalomethanes</div><div class="who-val">≤ 80 μg/L</div></div>
+      <div class="who-item"><div class="who-name">Conductivity</div><div class="who-val">≤ 400 μS/cm</div></div>
+    </div>
+  </div>
+
+</main>
+
+<footer>
+  ITU Machine Learning Lab - Water Potability Classifier &nbsp;|&nbsp; Spring 2026
+  &nbsp;|&nbsp; <a href="/docs" style="color:var(--accent)">API Docs</a>
+</footer>
+
+<script>
+  const FIELDS = [
+    { key: 'ph',              label: 'pH',                unit: '0 – 14',       min: 0,   max: 14,  step: 0.01,  example: 7.08  },
+    { key: 'Hardness',        label: 'Hardness',          unit: 'mg/L',         min: 0,   max: 1000, step: 0.01, example: 204.89 },
+    { key: 'Solids',          label: 'Total Solids',      unit: 'ppm',          min: 0,   max: 60000, step: 0.01,example: 20791.32 },
+    { key: 'Chloramines',     label: 'Chloramines',       unit: 'ppm',          min: 0,   max: 15,  step: 0.01,  example: 7.30  },
+    { key: 'Sulfate',         label: 'Sulfate',           unit: 'mg/L',         min: 0,   max: 500, step: 0.01,  example: 368.52 },
+    { key: 'Conductivity',    label: 'Conductivity',      unit: 'μS/cm',        min: 0,   max: 800, step: 0.01,  example: 564.31 },
+    { key: 'Organic_carbon',  label: 'Organic Carbon',    unit: 'ppm',          min: 0,   max: 30,  step: 0.01,  example: 10.38 },
+    { key: 'Trihalomethanes', label: 'Trihalomethanes',   unit: 'μg/L',         min: 0,   max: 130, step: 0.01,  example: 86.99 },
+    { key: 'Turbidity',       label: 'Turbidity',         unit: 'NTU',          min: 0,   max: 10,  step: 0.001, example: 2.96  },
+  ];
+
+  const UNITS = { Hardness:'mg/L', Solids:'ppm', Chloramines:'ppm', Sulfate:'mg/L',
+                  Conductivity:'μS/cm', Organic_carbon:'ppm', Trihalomethanes:'μg/L', Turbidity:'NTU', ph:'' };
+
+  // Build form
+  const grid = document.getElementById('form-grid');
+  FIELDS.forEach(f => {
+    const div = document.createElement('div');
+    div.className = 'form-group';
+    div.innerHTML = `
+      <label for="f_${f.key}">${f.label}</label>
+      <input type="number" id="f_${f.key}" placeholder="e.g. ${f.example}"
+             min="${f.min}" max="${f.max}" step="${f.step}" />
+      <div class="unit">${f.unit}</div>`;
+    grid.appendChild(div);
+  });
+
+  function getInputs() {
+    const data = {};
+    FIELDS.forEach(f => {
+      const val = document.getElementById('f_' + f.key).value;
+      data[f.key] = val === '' ? null : parseFloat(val);
+    });
+    return data;
+  }
+
+  function loadExample() {
+    FIELDS.forEach(f => {
+      document.getElementById('f_' + f.key).value = f.example;
+    });
+  }
+
+  function clearForm() {
+    FIELDS.forEach(f => { document.getElementById('f_' + f.key).value = ''; });
+    document.getElementById('result-panel').classList.remove('visible');
+    document.getElementById('feature-card').style.display = 'none';
+    document.getElementById('error-box').classList.remove('visible');
+  }
+
+  async function predict() {
+    const btn = document.getElementById('predict-btn');
+    const errBox = document.getElementById('error-box');
+    errBox.classList.remove('visible');
+    btn.classList.add('loading');
+    btn.disabled = true;
+
+    try {
+      const payload = getInputs();
+
+      // Detect API base URL (works locally & on cloud)
+      const base = window.location.origin;
+      const res  = await fetch(`${base}/predict`, {
+        method:  'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body:    JSON.stringify(payload)
+      });
+
+      if (!res.ok) {
+        const err = await res.json();
+        throw new Error(err.detail || `HTTP ${res.status}`);
+      }
+
+      const data = await res.json();
+      showResult(data);
+
+    } catch (e) {
+      errBox.textContent = '⚠ ' + e.message;
+      errBox.classList.add('visible');
+    } finally {
+      btn.classList.remove('loading');
+      btn.disabled = false;
+    }
+  }
+
+  function showResult(data) {
+    const panel   = document.getElementById('result-panel');
+    const box     = document.getElementById('verdict-box');
+    const icon    = document.getElementById('verdict-icon');
+    const label   = document.getElementById('verdict-label');
+    const sub     = document.getElementById('verdict-sub');
+    const fill    = document.getElementById('conf-fill');
+    const confVal = document.getElementById('conf-value');
+    const risk    = document.getElementById('risk-badge');
+    const modelEl = document.getElementById('model-used');
+
+    // Reset classes
+    box.className = 'verdict-box';
+    label.className = 'verdict-label';
+
+    const prob = data.confidence;
+    const pct  = (prob * 100).toFixed(1);
+
+    if (data.potable) {
+      box.classList.add('safe');
+      label.classList.add('safe');
+      icon.textContent = '✅';
+      label.textContent = 'Potable — Safe to Drink';
+      sub.textContent  = `Model confidence: ${pct}% potable`;
+      fill.style.background = '#0b7a5e';
+      risk.style.color = '#0b7a5e';
+    } else if (prob >= 0.35) {
+      box.classList.add('warn');
+      label.classList.add('warn');
+      icon.textContent = '⚠️';
+      label.textContent = 'Likely Not Potable';
+      sub.textContent  = `Low confidence — borderline result (${pct}%)`;
+      fill.style.background = '#b45309';
+      risk.style.color = '#b45309';
+    } else {
+      box.classList.add('unsafe');
+      label.classList.add('unsafe');
+      icon.textContent = '🚫';
+      label.textContent = 'Not Potable — Unsafe';
+      sub.textContent  = `Model confidence: ${(100 - prob*100).toFixed(1)}% not potable`;
+      fill.style.background = '#c0392b';
+      risk.style.color = '#c0392b';
+    }
+
+    fill.style.width   = pct + '%';
+    confVal.textContent = pct + '%';
+    risk.textContent    = data.risk_level;
+    modelEl.textContent = data.model_used;
+
+    panel.classList.add('visible');
+
+    // Feature echo table
+    const tbody  = document.getElementById('feat-tbody');
+    const fcard  = document.getElementById('feature-card');
+    tbody.innerHTML = '';
+    FIELDS.forEach(f => {
+      const val = data.feature_values[f.key];
+      const tr  = document.createElement('tr');
+      tr.innerHTML = `<td>${f.label}</td><td style="color:var(--muted)">${f.unit}</td><td>${val !== null && val !== undefined ? val.toFixed(3) : 'missing (imputed)'}</td>`;
+      tbody.appendChild(tr);
+    });
+    fcard.style.display = 'block';
+
+    panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+</script>
+</body>
+</html>
